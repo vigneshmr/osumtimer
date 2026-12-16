@@ -34,6 +34,8 @@ final class PanelWindow {
     /// the clock — close the panel. Losing key status alone does not catch the
     /// menu bar cases: those never take key from a non-activating panel.
     private var clickMonitors: [Any] = []
+    /// The window of the menu bar item the panel hangs from.
+    private weak var itemWindow: NSWindow?
 
     var isShown: Bool { window?.isVisible ?? false }
     var appearance: NSAppearance? {
@@ -64,7 +66,8 @@ final class PanelWindow {
         panel.hasShadow = true
         panel.hidesOnDeactivate = false
         panel.appearance = appearance
-        panel.onResignKey = { [weak self] in self?.close(notify: true) }
+        itemWindow = button.window
+        panel.onResignKey = { [weak self] in self?.dismiss() }
 
         // Placed against the item as it stands right now, and left there.
         let anchor = anchorPoint(for: button)
@@ -88,24 +91,45 @@ final class PanelWindow {
         panel.orderFrontRegardless()
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKey()
-        watchForClicksOutside(panel, ignoring: button.window)
+        watchForClicksOutside(panel)
     }
 
     /// A click on the item the panel hangs from is left to the item: it toggles
     /// the panel itself, and closing here first would make it reopen instead.
-    private func watchForClicksOutside(_ panel: NSPanel, ignoring itemWindow: NSWindow?) {
+    private func watchForClicksOutside(_ panel: NSPanel) {
         let buttons: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
         if let global = NSEvent.addGlobalMonitorForEvents(matching: buttons, handler: { [weak self] _ in
-            self?.close(notify: true)
+            self?.dismiss()
         }) {
             clickMonitors.append(global)
         }
-        if let local = NSEvent.addLocalMonitorForEvents(matching: buttons, handler: { [weak self, weak panel, weak itemWindow] event in
-            if let panel, event.window !== panel, event.window !== itemWindow { self?.close(notify: true) }
+        if let local = NSEvent.addLocalMonitorForEvents(matching: buttons, handler: { [weak self, weak panel] event in
+            if let self, let panel, event.window !== panel, event.window !== self.itemWindow { self.close(notify: true) }
             return event
         }) {
             clickMonitors.append(local)
         }
+    }
+
+    /// Closes because of something outside the panel. macOS takes key away a
+    /// few hundredths of a second before a click on the item reaches the item's
+    /// action, so with the pointer there the action goes first: closing now
+    /// would have it find nothing open, and open the panel again. If no action
+    /// comes — Cmd-Tab with the pointer resting there — it closes after all.
+    private func dismiss() {
+        guard pointerIsOnItem else { return close(notify: true) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self, weak window] in
+            guard let self, let window, window === self.window, !window.isKeyWindow else { return }
+            self.close(notify: true)
+        }
+    }
+
+    /// Open-ended upwards: the topmost row of pixels still clicks the item.
+    private var pointerIsOnItem: Bool {
+        guard let frame = itemWindow?.frame else { return false }
+        let pointer = NSEvent.mouseLocation
+        return (frame.minX..<frame.maxX).contains(pointer.x) && pointer.y >= frame.minY
+            && pointer.y <= frame.maxY + 1
     }
 
     /// The panel grows and shrinks as its slot changes state. Only its height

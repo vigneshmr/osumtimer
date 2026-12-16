@@ -129,7 +129,7 @@ final class Preferences {
         didSet { defaults.set(showTotal, forKey: Key.showTotal) }
     }
 
-    /// The tone an interval chime plays. One for every timer, like the alarm.
+    /// The tone a timer's chime plays. One for every timer, like the alarm.
     var cueSound: String {
         didSet { defaults.set(cueSound, forKey: Key.cueSound) }
     }

@@ -34,10 +34,10 @@ final class Notifier {
         return playing
     }
 
-    /// The interval cue. Its own sound, so it never cuts an alarm short.
+    /// The chime. Its own sound, so it never cuts an alarm short.
     private var cueSound: NSSound?
 
-    /// Plays an interval cue once.
+    /// Plays a chime once.
     func cue(_ named: String) {
         guard let sound = NSSound(named: named) ?? NSSound(named: SoundCatalog.fallbackCue)
             ?? NSSound(named: SoundCatalog.fallback) else { return }

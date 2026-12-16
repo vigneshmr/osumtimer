@@ -170,10 +170,9 @@ private struct GuideStep {
             pointing: "forward.end.fill"
         ),
         GuideStep(
-            title: "Interval chime",
-            how: Text("\(glyph("ellipsis")) → Chime plays a soft tone every few minutes into each interval — \(glyph("bell")) shows how often. Pick the tone in Settings → Alarm."),
+            title: "Chime",
+            how: Text("\(glyph("ellipsis")) → Chime plays a soft tone every few minutes while the timer runs — \(glyph("bell")) shows how often. Pick the tone in Settings → Alarm."),
             slot: running {
-                $0.intervals = [.init(name: "Focus", start: 0)]
                 $0.chimeEvery = 5 * 60
             }
         ),

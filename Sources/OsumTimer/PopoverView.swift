@@ -526,7 +526,7 @@ private struct RunningPanel: View {
                             size: 28) {
                     store.toggleDirection(slotID)
                 }
-                // How the timer reads — % and Σ — and interval mode.
+                // How the timer reads — % and Σ — intervals and the chime.
                 // Set once and left, so they sit a click away rather than
                 // beside the controls used every time.
                 GlyphButton(symbol: "ellipsis", help: "More", size: 28) {
@@ -558,8 +558,7 @@ private struct RunningPanel: View {
         intervals.isEnabled = intervalsOn || !over
         menu.addItem(intervals)
 
-        // A tone every so often into each segment; picking one turns
-        // intervals on.
+        // A tone every so often into the run, with or without intervals.
         let chime = NSMenuItem(title: "Chime", action: nil, keyEquivalent: "")
         chime.image = NSImage(systemSymbolName: "bell", accessibilityDescription: nil)
         chime.isEnabled = !over

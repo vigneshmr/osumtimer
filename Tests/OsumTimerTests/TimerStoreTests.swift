@@ -368,6 +368,7 @@ final class TimerStoreTests: XCTestCase {
         loaded.toggleDisplay(first)
         loaded.toggleShowTotal(first)
         loaded.toggleDirection(first)
+        loaded.toggleIntervals(first)
         loaded.setChime(first, every: 300)
         let options = loaded.slot(first)!.timer!.options
 
@@ -452,17 +453,40 @@ final class TimerStoreTests: XCTestCase {
         XCTAssertTrue(markdown.contains("a\\|b"), markdown)
     }
 
-    func testChimesCountFromTheRunningSegment() {
+    /// The chime and intervals are separate: setting or dropping one leaves
+    /// the other alone, reset and clear included.
+    func testChimeAndIntervalsAreIndependent() {
+        let loaded = store(Snapshot(slots: []))
+        let id = loaded.slots[0].id
+        loaded.start(id, with: try! Parser.parse("15m").get())
+
+        loaded.setChime(id, every: 300)
+        XCTAssertNil(loaded.slot(id)!.timer!.intervals)
+        loaded.restart(id)
+        loaded.clear(id)
+        loaded.start(id, with: try! Parser.parse("5m").get())
+        XCTAssertEqual(loaded.slot(id)!.timer!.chimeEvery, 300)
+        XCTAssertNil(loaded.slot(id)!.timer!.intervals)
+
+        loaded.toggleIntervals(id)
+        loaded.toggleIntervals(id)
+        XCTAssertEqual(loaded.slot(id)!.timer!.chimeEvery, 300)
+
+        loaded.toggleIntervals(id)
+        loaded.setChime(id, every: nil)
+        XCTAssertNotNil(loaded.slot(id)!.timer!.intervals)
+    }
+
+    func testChimesCountFromTheStartOfTheRun() {
         let now = Date()
         var timer = TimerItem(duration: 1200, now: now.addingTimeInterval(-430))
         XCTAssertNil(timer.chimesDue(at: now))
-        timer.intervals = [.init(name: "", start: 0)]
         timer.chimeEvery = 60
         XCTAssertEqual(timer.chimesDue(at: now), 7)
-        // A new segment starts the count again.
-        timer.intervals!.append(.init(name: "", start: 400))
-        XCTAssertEqual(timer.chimesDue(at: now), 0)
-        XCTAssertEqual(timer.chimesDue(at: now.addingTimeInterval(31)), 1)
+        // A new interval leaves the count alone.
+        timer.intervals = [.init(name: "", start: 0), .init(name: "", start: 400)]
+        XCTAssertEqual(timer.chimesDue(at: now), 7)
+        XCTAssertEqual(timer.chimesDue(at: now.addingTimeInterval(51)), 8)
         // Paused or stopped, nothing is due.
         timer.pause(at: now)
         XCTAssertNil(timer.chimesDue(at: now))

@@ -70,9 +70,8 @@ struct TimerItem: Identifiable, Codable, Equatable {
     /// panel shows the intervals, and only reset or clear go on from here.
     var stopped: Bool = false
 
-    /// Interval mode's chime: a tone every this many seconds into the segment
-    /// running now. Starting the next segment starts the count again. nil is
-    /// silent.
+    /// A tone every this many seconds into the run. Nothing to do with
+    /// intervals: either works without the other. nil is silent.
     var chimeEvery: TimeInterval?
 
     /// A chain: each step's length, in order. When a step rings, the next
@@ -86,8 +85,8 @@ struct TimerItem: Identifiable, Codable, Equatable {
     /// Which time round a repeating chain is on, from 1.
     var round: Int = 1
 
-    /// Everything set from the ⋯ menu: how the timer reads, and interval
-    /// mode. Carried across reset and across a new duration in the same slot.
+    /// Everything set from the ⋯ menu: how the timer reads, interval mode and
+    /// the chime. Carried across reset and across a new duration in the same slot.
     struct Options: Codable, Equatable {
         var display: DisplayMode
         var direction: Direction
@@ -104,7 +103,7 @@ struct TimerItem: Identifiable, Codable, Equatable {
             direction = newValue.direction
             showTotal = newValue.showTotal
             intervals = newValue.intervals ? (intervals ?? [Interval(name: "", start: 0)]) : nil
-            chimeEvery = newValue.intervals ? newValue.chimeEvery : nil
+            chimeEvery = newValue.chimeEvery
         }
     }
 
@@ -231,12 +230,10 @@ struct TimerItem: Identifiable, Codable, Equatable {
     /// Over, one way or the other: the buzzer went, or it was stopped.
     func isOver(at now: Date = Date()) -> Bool { stopped || hasFired(at: now) }
 
-    /// How many chimes the running segment has earned by now — 0 until the
-    /// first. nil when nothing should chime: no chime set, or not counting.
+    /// How many chimes the run has earned by now — 0 until the first. nil when nothing should chime: no chime set, or not counting.
     func chimesDue(at now: Date = Date()) -> Int? {
-        guard let every = chimeEvery, every > 0, let start = intervals?.last?.start,
-              !isPaused, !isOver(at: now) else { return nil }
-        return Int(((elapsed(at: now) - start) / every).rounded(.down))
+        guard let every = chimeEvery, every > 0, !isPaused, !isOver(at: now) else { return nil }
+        return Int((elapsed(at: now) / every).rounded(.down))
     }
 
     /// Each segment with its length; the last one runs to now.

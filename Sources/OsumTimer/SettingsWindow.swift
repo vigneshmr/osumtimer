@@ -162,7 +162,7 @@ struct SettingsView: View {
                 }
                 LabeledContent {
                     HStack(spacing: 6) {
-                        Picker("Interval chime", selection: $preferences.cueSound) {
+                        Picker("Chime", selection: $preferences.cueSound) {
                             ForEach(cueSounds, id: \.self) { Text(SoundCatalog.displayName($0)).tag($0) }
                         }
                         .labelsHidden()
@@ -177,10 +177,10 @@ struct SettingsView: View {
                         }
                         .buttonStyle(.borderless)
                         .help(preview.playing == preferences.cueSound ? "Stop" : "Play")
-                        .accessibilityLabel("Play interval chime")
+                        .accessibilityLabel("Play chime")
                     }
                 } label: {
-                    Text("Interval chime")
+                    Text("Chime")
                     Text("Plays mid-run when a timer's ⋯ → Chime is set.")
                 }
                 Picker(selection: $preferences.alarmRing) {

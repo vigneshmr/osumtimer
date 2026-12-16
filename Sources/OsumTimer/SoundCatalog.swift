@@ -23,7 +23,7 @@ enum SoundCatalog {
 
     private static let playable: Set<String> = ["aiff", "aif", "wav", "m4a", "caf", "mp3"]
 
-    /// Bundled sounds named this way are interval cues, not alarms.
+    /// Bundled sounds named this way are chimes, not alarms.
     static let cuePrefix = "Cue-"
     static let fallbackCue = "Cue-Glass"
 
@@ -33,7 +33,7 @@ enum SoundCatalog {
         allBundled().filter { !$0.hasPrefix(cuePrefix) }
     }
 
-    /// The short, mild tones played between intervals, alphabetical. Under
+    /// The short, mild tones a chime can play, alphabetical. Under
     /// `swift run`, with no bundle, a few quiet system sounds stand in.
     static func cueNames() -> [String] {
         let cues = allBundled().filter { $0.hasPrefix(cuePrefix) }

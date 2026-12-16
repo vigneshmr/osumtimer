@@ -280,9 +280,13 @@ struct TimerItem: Identifiable, Codable, Equatable {
         return min(1, max(0, 1 - remaining(at: now) / duration))
     }
 
+    /// Holds the whole second on screen, not the exact remainder. `resume` snaps
+    /// the end date down, so a fraction kept here could tip it into the next
+    /// second: the clock would skip ahead on play, and every pause would add
+    /// time nobody ran to the running interval.
     mutating func pause(at now: Date = Date()) {
         guard !isPaused else { return }
-        pausedRemaining = remaining(at: now)
+        pausedRemaining = min(duration, remaining(at: now).rounded(.up))
         endsAt = nil
     }
 

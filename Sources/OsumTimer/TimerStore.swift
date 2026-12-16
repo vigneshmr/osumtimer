@@ -284,7 +284,7 @@ final class TimerStore {
     /// `endsAt` has to call this: the labels read `endsAt - tick`, and a tick up
     /// to a second old measured against a brand-new end date rounds up — a 20:00
     /// timer shows "20:01" and counts *up* to 20:00 before it starts counting
-    /// down. Pausing needs no such thing; it stores an exact remainder.
+    /// down. Pausing needs no such thing; it stores the second on screen.
     private func catchUp() {
         tick = Date()
     }

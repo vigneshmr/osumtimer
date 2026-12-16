@@ -242,6 +242,28 @@ final class TimerStoreTests: XCTestCase {
         XCTAssertFalse(timer.isPaused)
     }
 
+    /// Pausing and resuming must not move the clock or the running interval,
+    /// and the rounding must not pile up over many pauses.
+    func testPauseAndResumeDoNotSkipTheClockAhead() {
+        var now = Date(timeIntervalSinceReferenceDate: 1_000)
+        var timer = TimerItem(duration: 1_500, now: now)
+        timer.intervals = [.init(name: "", start: 0)]
+        var ran: TimeInterval = 0
+
+        for _ in 1...40 {
+            now += 10.7
+            ran += 10.7
+            let before = timer.elapsed(at: now)
+            timer.pause(at: now)
+            XCTAssertEqual(timer.elapsed(at: now), before)
+            now += 5.6
+            timer.resume(at: now)
+            XCTAssertEqual(timer.elapsed(at: now), before)
+            XCTAssertEqual(timer.segments(at: now)[0].length, before)
+        }
+        XCTAssertEqual(timer.elapsed(at: now), ran, accuracy: 2)
+    }
+
     /// Deleting the last timer reuses its slot, so the menu bar item stays put
     /// rather than being torn down and rebuilt.
     func testRemovingTheLastSlotEmptiesItInPlace() {

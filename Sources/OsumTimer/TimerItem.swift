@@ -74,6 +74,10 @@ struct TimerItem: Identifiable, Codable, Equatable {
     /// intervals: either works without the other. nil is silent.
     var chimeEvery: TimeInterval?
 
+    /// What a voice says after each chime. Rides on the chime; silent
+    /// without one.
+    var voice: Voice = .off
+
     /// A chain: each step's length, in order. When a step rings, the next
     /// starts at once — counted from the moment it rang, so a chain never
     /// drifts by however late the alarm was dealt with. nil is a single timer.
@@ -93,17 +97,34 @@ struct TimerItem: Identifiable, Codable, Equatable {
         var showTotal: Bool
         var intervals: Bool
         var chimeEvery: TimeInterval?
+        var voice: Voice = .off
     }
 
     var options: Options {
         get { Options(display: display, direction: direction, showTotal: showTotal,
-                      intervals: intervals != nil, chimeEvery: chimeEvery) }
+                      intervals: intervals != nil, chimeEvery: chimeEvery, voice: voice) }
         set {
             display = newValue.display
             direction = newValue.direction
             showTotal = newValue.showTotal
             intervals = newValue.intervals ? (intervals ?? [Interval(name: "", start: 0)]) : nil
             chimeEvery = newValue.chimeEvery
+            voice = newValue.voice
+        }
+    }
+
+    /// Off; "1 of 4"; or the clock read aloud, "5 minutes remaining" counting
+    /// down and "5 minutes done" counting up.
+    enum Voice: String, Codable, CaseIterable, Identifiable {
+        case off, count, duration
+
+        var id: String { rawValue }
+        var label: String {
+            switch self {
+            case .off: "Off"
+            case .count: "Count"
+            case .duration: "Duration"
+            }
         }
     }
 
@@ -124,7 +145,7 @@ struct TimerItem: Identifiable, Codable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case id, tag, duration, endsAt, pausedRemaining, createdAt, target, input, display, direction, showTotal
-        case intervals, stopped, chimeEvery
+        case intervals, stopped, chimeEvery, voice
         case chain, step, repeats, round
     }
 
@@ -147,6 +168,7 @@ struct TimerItem: Identifiable, Codable, Equatable {
         intervals = try c.decodeIfPresent([Interval].self, forKey: .intervals)
         stopped = try c.decodeIfPresent(Bool.self, forKey: .stopped) ?? false
         chimeEvery = try c.decodeIfPresent(TimeInterval.self, forKey: .chimeEvery)
+        voice = try Self.decodeVoice(decoder)
         chain = try c.decodeIfPresent([TimeInterval].self, forKey: .chain)
         step = try c.decodeIfPresent(Int.self, forKey: .step) ?? 0
         repeats = try c.decodeIfPresent(Bool.self, forKey: .repeats) ?? false
@@ -161,6 +183,7 @@ struct TimerItem: Identifiable, Codable, Equatable {
         display: DisplayMode = .clock,
         direction: Direction = .down,
         showTotal: Bool = false,
+        voice: Voice = .off,
         now: Date = Date()
     ) {
         self.id = UUID()
@@ -174,6 +197,7 @@ struct TimerItem: Identifiable, Codable, Equatable {
         self.display = display
         self.direction = direction
         self.showTotal = showTotal
+        self.voice = voice
     }
 
     /// End dates are snapped to a whole second so every timer's display rolls
@@ -234,6 +258,44 @@ struct TimerItem: Identifiable, Codable, Equatable {
     func chimesDue(at now: Date = Date()) -> Int? {
         guard let every = chimeEvery, every > 0, !isPaused, !isOver(at: now) else { return nil }
         return Int((elapsed(at: now) / every).rounded(.down))
+    }
+
+    /// What the voice says at the `count`th chime, or nil for nothing.
+    func spoken(atChime count: Int) -> String? {
+        guard let every = chimeEvery, every > 0, count > 0 else { return nil }
+        switch voice {
+        case .off:
+            return nil
+        case .count:
+            let total = chimeTotal
+            return total > 0 ? "\(count) of \(total)" : nil
+        case .duration:
+            let done = Double(count) * every
+            switch direction {
+            case .down: return "\(Self.spoken(max(0, duration.rounded(.up) - done))) remaining"
+            case .up: return "\(Self.spoken(done)) done"
+            }
+        }
+    }
+
+    /// "2 minutes 30 seconds"; past an hour, "1 hour 5 minutes" — seconds
+    /// there are more words than they are worth.
+    static func spoken(_ seconds: TimeInterval) -> String {
+        let total = Int(seconds.rounded())
+        let h = total / 3600, m = (total % 3600) / 60, s = total % 60
+        func unit(_ n: Int, _ word: String) -> String { "\(n) \(word)\(n == 1 ? "" : "s")" }
+        var pieces: [String] = []
+        if h > 0 { pieces.append(unit(h, "hour")) }
+        if m > 0 { pieces.append(unit(m, "minute")) }
+        if s > 0, h == 0 { pieces.append(unit(s, "second")) }
+        return pieces.isEmpty ? "0 seconds" : pieces.joined(separator: " ")
+    }
+
+    /// How many chimes the whole run holds: every boundary short of the end,
+    /// which rings rather than chimes. 2:05 chiming every 30 sec holds 4.
+    var chimeTotal: Int {
+        guard let every = chimeEvery, every > 0 else { return 0 }
+        return max(0, Int((duration.rounded(.up) / every).rounded(.up)) - 1)
     }
 
     /// Each segment with its length; the last one runs to now.
@@ -357,5 +419,29 @@ struct TimerItem: Identifiable, Codable, Equatable {
             }
             advance(at: now)
         }
+    }
+}
+
+extension TimerItem.Options {
+    /// The voice arrived after options were already on disk.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        display = try c.decode(TimerItem.DisplayMode.self, forKey: .display)
+        direction = try c.decode(TimerItem.Direction.self, forKey: .direction)
+        showTotal = try c.decode(Bool.self, forKey: .showTotal)
+        intervals = try c.decode(Bool.self, forKey: .intervals)
+        chimeEvery = try c.decodeIfPresent(TimeInterval.self, forKey: .chimeEvery)
+        voice = try TimerItem.decodeVoice(decoder)
+    }
+}
+
+extension TimerItem {
+    /// `voice`, or the on/off `voiceCount` it replaced — on was the count.
+    private enum VoiceKeys: String, CodingKey { case voice, voiceCount }
+
+    fileprivate static func decodeVoice(_ decoder: Decoder) throws -> Voice {
+        let c = try decoder.container(keyedBy: VoiceKeys.self)
+        if let voice = try c.decodeIfPresent(Voice.self, forKey: .voice) { return voice }
+        return try c.decodeIfPresent(Bool.self, forKey: .voiceCount) == true ? .count : .off
     }
 }

@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import UserNotifications
 
 /// Alerting, layered.
@@ -37,13 +38,47 @@ final class Notifier {
     /// The chime. Its own sound, so it never cuts an alarm short.
     private var cueSound: NSSound?
 
-    /// Plays a chime once.
-    func cue(_ named: String) {
-        guard let sound = NSSound(named: named) ?? NSSound(named: SoundCatalog.fallbackCue)
-            ?? NSSound(named: SoundCatalog.fallback) else { return }
+    /// Speaks the voice count. Kept alive here: a synthesizer that goes out
+    /// of scope stops mid-word.
+    private let voice = AVSpeechSynthesizer()
+    private var speakWork: DispatchWorkItem?
+
+    /// Plays a chime once, then speaks `words` once the tone has had its say,
+    /// so the two never talk over each other.
+    func cue(_ named: String, then words: String? = nil) {
+        speakWork?.cancel()
+        speakWork = nil
+        let sound = NSSound(named: named) ?? NSSound(named: SoundCatalog.fallbackCue)
+            ?? NSSound(named: SoundCatalog.fallback)
         cueSound?.stop()
         cueSound = sound
-        sound.play()
+        sound?.play()
+        guard let words else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.voice.stopSpeaking(at: .immediate)
+            let utterance = AVSpeechUtterance(string: words)
+            utterance.voice = Self.bestVoice()
+            self.voice.speak(utterance)
+        }
+        speakWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + min(sound?.duration ?? 0, 2) + 0.1, execute: work)
+    }
+
+    /// The most natural voice installed for the system language. The system
+    /// default is the compact Samantha, which sounds like a robot; premium and
+    /// enhanced voices, where downloaded, sound like a person. Siri's own voices
+    /// are skipped: they are listed but not always speakable outside Siri.
+    static func bestVoice() -> AVSpeechSynthesisVoice? {
+        let language = AVSpeechSynthesisVoice.currentLanguageCode()
+        let base = language.prefix(2)
+        let candidates = AVSpeechSynthesisVoice.speechVoices().filter {
+            $0.language.hasPrefix(base) && !$0.identifier.contains(".siri.")
+        }
+        return candidates.max { a, b in
+            let rank = { (v: AVSpeechSynthesisVoice) in (v.quality.rawValue, v.language == language ? 1 : 0) }
+            return rank(a) < rank(b)
+        } ?? AVSpeechSynthesisVoice(language: language)
     }
 
     /// Stops a ringing alarm. Called when you deal with the timer — the point of

@@ -171,9 +171,10 @@ private struct GuideStep {
         ),
         GuideStep(
             title: "Chime",
-            how: Text("\(glyph("ellipsis")) → Chime plays a soft tone every few minutes while the timer runs — \(glyph("bell")) shows how often. Pick the tone in Settings → Alarm."),
+            how: Text("\(glyph("ellipsis")) → Chime plays a soft tone every few minutes while the timer runs — \(glyph("bell")) shows how often. Pick the tone in Settings → Alarm. Voice, in the same menu, follows each one with “1 of 4” or “5 minutes remaining”."),
             slot: running {
                 $0.chimeEvery = 5 * 60
+                $0.voice = .duration
             }
         ),
         GuideStep(

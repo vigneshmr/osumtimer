@@ -491,4 +491,41 @@ final class TimerStoreTests: XCTestCase {
         timer.pause(at: now)
         XCTAssertNil(timer.chimesDue(at: now))
     }
+
+    func testChimeTotalCountsEveryChimeShortOfTheEnd() {
+        var timer = TimerItem(duration: 125)
+        XCTAssertEqual(timer.chimeTotal, 0)
+        timer.chimeEvery = 30
+        XCTAssertEqual(timer.chimeTotal, 4)
+        // A boundary on the end itself rings, not chimes.
+        timer.duration = 120
+        XCTAssertEqual(timer.chimeTotal, 3)
+        timer.duration = 20
+        XCTAssertEqual(timer.chimeTotal, 0)
+    }
+
+    func testVoiceIsPerTimerAndOldOnOffStillDecodes() throws {
+        var timer = TimerItem(duration: 60)
+        XCTAssertEqual(timer.voice, .off)
+        timer.voice = .duration
+        XCTAssertEqual(timer.options.voice, .duration)
+        let none = #"{"display":"clock","direction":"down","showTotal":false,"intervals":false}"#
+        XCTAssertEqual(try JSONDecoder().decode(TimerItem.Options.self, from: Data(none.utf8)).voice, .off)
+        let old = #"{"display":"clock","direction":"down","showTotal":false,"intervals":false,"voiceCount":true}"#
+        XCTAssertEqual(try JSONDecoder().decode(TimerItem.Options.self, from: Data(old.utf8)).voice, .count)
+    }
+
+    func testSpokenWordsFollowTheVoiceAndDirection() {
+        var timer = TimerItem(duration: 125)
+        timer.chimeEvery = 30
+        XCTAssertNil(timer.spoken(atChime: 1))
+        timer.voice = .count
+        XCTAssertEqual(timer.spoken(atChime: 1), "1 of 4")
+        timer.voice = .duration
+        XCTAssertEqual(timer.spoken(atChime: 1), "1 minute 35 seconds remaining")
+        timer.direction = .up
+        XCTAssertEqual(timer.spoken(atChime: 3), "1 minute 30 seconds done")
+        XCTAssertEqual(TimerItem.spoken(3900 + 30), "1 hour 5 minutes")
+        XCTAssertEqual(TimerItem.spoken(300), "5 minutes")
+    }
 }

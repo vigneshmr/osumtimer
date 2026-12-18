@@ -568,12 +568,29 @@ private struct RunningPanel: View {
             store.setChime(slotID, every: nil)
         })
         every.addItem(.separator())
+        every.addItem(ActionMenuItem("Every 30 sec", symbol: nil, on: timer.chimeEvery == 30) {
+            store.setChime(slotID, every: 30)
+        })
         for minutes in [1, 2, 3, 5, 10, 15, 20, 30] {
             let seconds = TimeInterval(minutes * 60)
             every.addItem(ActionMenuItem("Every \(minutes) min", symbol: nil, on: timer.chimeEvery == seconds) {
                 store.setChime(slotID, every: seconds)
             })
         }
+        // What a voice says after each chime. This timer only; Settings
+        // holds the default for new ones.
+        every.addItem(.separator())
+        let voice = NSMenuItem(title: "Voice", action: nil, keyEquivalent: "")
+        voice.image = NSImage(systemSymbolName: "speaker.wave.2", accessibilityDescription: nil)
+        let voices = NSMenu()
+        voices.autoenablesItems = false
+        for mode in TimerItem.Voice.allCases {
+            voices.addItem(ActionMenuItem(mode.label, symbol: nil, on: timer.voice == mode) {
+                store.setVoice(slotID, mode)
+            })
+        }
+        voice.submenu = voices
+        every.addItem(voice)
         chime.submenu = every
         menu.addItem(chime)
         menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
@@ -594,10 +611,12 @@ private struct RunningPanel: View {
             if let every = timer.chimeEvery, !over {
                 HStack(spacing: 1) {
                     Image(systemName: "bell")
-                    Text(Parser.echo(for: every).replacingOccurrences(of: " min", with: "m"))
+                    Text(Parser.echo(for: every).replacingOccurrences(of: " min", with: "m")
+                        .replacingOccurrences(of: " sec", with: "s"))
+                    if timer.voice != .off { Image(systemName: "speaker.wave.2") }
                 }
                 .foregroundStyle(Design.textFaint)
-                .help("Chimes every \(Parser.echo(for: every))")
+                .help("Chimes every \(Parser.echo(for: every))\(timer.voice == .off ? "" : ", with voice: \(timer.voice.label.lowercased())")")
             }
             if let tag = timer.tag {
                 Text("#\(tag)")

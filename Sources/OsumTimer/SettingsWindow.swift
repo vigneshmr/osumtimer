@@ -111,6 +111,14 @@ struct SettingsView: View {
                     Text("Show total")
                     Text("Reads as “8:04 / 15:00”, or “8:04 to 3pm”.")
                 }
+                Picker(selection: $preferences.voice) {
+                    ForEach(TimerItem.Voice.allCases) { Text($0.label).tag($0) }
+                } label: {
+                    Text("Voice")
+                    Text("After each chime: “1 of 4”, or “5 minutes remaining”.")
+                }
+                .pickerStyle(.segmented)
+                .fixedSize()
                 Picker(selection: $preferences.direction) {
                     Text("Down").tag(TimerItem.Direction.down)
                     Text("Up").tag(TimerItem.Direction.up)

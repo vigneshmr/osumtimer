@@ -72,6 +72,8 @@ final class Preferences {
         static let showProgressBar = "showProgressBar"
         static let showTotal = "showTotal"
         static let cueSound = "intervalCueSound"
+        static let voice = "voice"
+        static let voiceCount = "voiceCount"
     }
 
     /// Opens the app when you log in. A menu bar timer you have to remember to
@@ -134,6 +136,12 @@ final class Preferences {
         didSet { defaults.set(cueSound, forKey: Key.cueSound) }
     }
 
+    /// What a new timer's voice says after each chime. Off by default: a
+    /// talking timer should be asked for.
+    var voice: TimerItem.Voice {
+        didSet { defaults.set(voice.rawValue, forKey: Key.voice) }
+    }
+
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
@@ -158,6 +166,9 @@ final class Preferences {
             .flatMap(TimerItem.Direction.init(rawValue:)) ?? .down
         self.showProgressBar = defaults.bool(forKey: Key.showProgressBar)
         self.showTotal = defaults.bool(forKey: Key.showTotal)
+        // The on/off voice count it replaced: on was the count.
+        self.voice = defaults.string(forKey: Key.voice).flatMap(TimerItem.Voice.init(rawValue:))
+            ?? (defaults.bool(forKey: Key.voiceCount) ? .count : .off)
         self.cueSound = defaults.string(forKey: Key.cueSound)
             .flatMap { NSSound(named: $0) != nil ? $0 : nil } ?? SoundCatalog.fallbackCue
         // On by default, so the first launch is the only one you have to do by

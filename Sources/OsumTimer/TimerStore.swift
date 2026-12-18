@@ -114,7 +114,8 @@ final class TimerStore {
             duration: parsed.duration, tag: parsed.tag, target: parsed.target, input: parsed.input,
             display: preferences.showProgressBar ? .percent : .clock,
             direction: preferences.direction,
-            showTotal: preferences.showTotal
+            showTotal: preferences.showTotal,
+            voice: preferences.voice
         )
         if let kept { timer.options = kept }
         timer.chain = parsed.chain
@@ -230,6 +231,13 @@ final class TimerStore {
         persist()
     }
 
+    /// Sets what this timer's voice says; the default stays as set.
+    func setVoice(_ id: UUID, _ voice: TimerItem.Voice) {
+        guard let index = slots.firstIndex(where: { $0.id == id }), slots[index].timer != nil else { return }
+        slots[index].timer!.voice = voice
+        persist()
+    }
+
     /// Sets how often the timer chimes, or silences it.
     func setChime(_ id: UUID, every seconds: TimeInterval?) {
         guard let index = slots.firstIndex(where: { $0.id == id }), slots[index].timer != nil else { return }
@@ -322,7 +330,7 @@ final class TimerStore {
                 continue
             }
             if let mark = chimeMarks[slot.id], count == mark + 1, !sounded {
-                notifier.cue(preferences.cueSound)
+                notifier.cue(preferences.cueSound, then: timer.spoken(atChime: count))
                 sounded = true
             }
             chimeMarks[slot.id] = count

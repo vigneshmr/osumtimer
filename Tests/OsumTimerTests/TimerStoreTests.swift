@@ -492,16 +492,16 @@ final class TimerStoreTests: XCTestCase {
         XCTAssertNil(timer.chimesDue(at: now))
     }
 
-    func testChimeTotalCountsEveryChimeShortOfTheEnd() {
+    func testChimeTotalCountsEveryStretchUpToTheEnd() {
         var timer = TimerItem(duration: 125)
         XCTAssertEqual(timer.chimeTotal, 0)
         timer.chimeEvery = 30
-        XCTAssertEqual(timer.chimeTotal, 4)
-        // A boundary on the end itself rings, not chimes.
-        timer.duration = 120
-        XCTAssertEqual(timer.chimeTotal, 3)
+        XCTAssertEqual(timer.chimeTotal, 5)
+        // The buzzer closes the last stretch, so it counts too.
+        timer.duration = 3600
+        XCTAssertEqual(timer.chimeTotal, 120)
         timer.duration = 20
-        XCTAssertEqual(timer.chimeTotal, 0)
+        XCTAssertEqual(timer.chimeTotal, 1)
     }
 
     func testVoiceIsPerTimerAndOldOnOffStillDecodes() throws {
@@ -520,7 +520,7 @@ final class TimerStoreTests: XCTestCase {
         timer.chimeEvery = 30
         XCTAssertNil(timer.spoken(atChime: 1))
         timer.voice = .count
-        XCTAssertEqual(timer.spoken(atChime: 1), "1 of 4")
+        XCTAssertEqual(timer.spoken(atChime: 1), "1 of 5")
         timer.voice = .duration
         XCTAssertEqual(timer.spoken(atChime: 1), "1 minute 35 seconds remaining")
         timer.direction = .up

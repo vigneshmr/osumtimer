@@ -291,11 +291,12 @@ struct TimerItem: Identifiable, Codable, Equatable {
         return pieces.isEmpty ? "0 seconds" : pieces.joined(separator: " ")
     }
 
-    /// How many chimes the whole run holds: every boundary short of the end,
-    /// which rings rather than chimes. 2:05 chiming every 30 sec holds 4.
+    /// How many stretches the whole run holds, the last one ending at the
+    /// buzzer: 1:00:00 chiming every 30 sec holds 120, so chimes say "1 of 120"
+    /// up to "119 of 120" and the buzzer is the 120th. 2:05 holds 5.
     var chimeTotal: Int {
         guard let every = chimeEvery, every > 0 else { return 0 }
-        return max(0, Int((duration.rounded(.up) / every).rounded(.up)) - 1)
+        return Int((duration.rounded(.up) / every).rounded(.up))
     }
 
     /// Each segment with its length; the last one runs to now.

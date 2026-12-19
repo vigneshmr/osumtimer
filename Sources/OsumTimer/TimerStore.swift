@@ -330,7 +330,7 @@ final class TimerStore {
                 continue
             }
             if let mark = chimeMarks[slot.id], count == mark + 1, !sounded {
-                notifier.cue(preferences.cueSound, then: timer.spoken(atChime: count))
+                notifier.cue(preferences.cueSound, then: timer.spoken(atChime: count, at: tick))
                 sounded = true
             }
             chimeMarks[slot.id] = count

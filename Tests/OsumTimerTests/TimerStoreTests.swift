@@ -492,6 +492,27 @@ final class TimerStoreTests: XCTestCase {
         XCTAssertNil(timer.chimesDue(at: now))
     }
 
+    /// Counting down, chimes fall on round time left: 31 min every 3 min goes
+    /// at 30:00, 27:00… — and never at 0:00, where the buzzer has the say.
+    func testCountdownChimesLandOnRoundTimeLeft() {
+        let start = Date(timeIntervalSinceReferenceDate: 1_000)
+        var timer = TimerItem(duration: 31 * 60, now: start)
+        timer.chimeEvery = 180
+        timer.voice = .duration
+        XCTAssertEqual(timer.chimesDue(at: start.addingTimeInterval(59)), 0)
+        XCTAssertEqual(timer.chimesDue(at: start.addingTimeInterval(60)), 1)
+        XCTAssertEqual(timer.spoken(atChime: 1), "30 minutes remaining")
+        XCTAssertEqual(timer.chimesDue(at: start.addingTimeInterval(239)), 1)
+        XCTAssertEqual(timer.chimesDue(at: start.addingTimeInterval(240)), 2)
+        XCTAssertEqual(timer.chimesDue(at: start.addingTimeInterval(31 * 60 - 180)), 10)
+        XCTAssertEqual(timer.spoken(atChime: 10), "3 minutes remaining")
+        XCTAssertNil(timer.chimesDue(at: start.addingTimeInterval(31 * 60)))
+        // Counting up, from the start: 3:00, 6:00…
+        timer.direction = .up
+        XCTAssertEqual(timer.chimesDue(at: start.addingTimeInterval(179)), 0)
+        XCTAssertEqual(timer.chimesDue(at: start.addingTimeInterval(180)), 1)
+    }
+
     func testChimeTotalCountsEveryStretchUpToTheEnd() {
         var timer = TimerItem(duration: 125)
         XCTAssertEqual(timer.chimeTotal, 0)
@@ -522,10 +543,27 @@ final class TimerStoreTests: XCTestCase {
         timer.voice = .count
         XCTAssertEqual(timer.spoken(atChime: 1), "1 of 5")
         timer.voice = .duration
-        XCTAssertEqual(timer.spoken(atChime: 1), "1 minute 35 seconds remaining")
+        XCTAssertEqual(timer.spoken(atChime: 1), "2 minutes remaining")
         timer.direction = .up
         XCTAssertEqual(timer.spoken(atChime: 3), "1 minute 30 seconds done")
         XCTAssertEqual(TimerItem.spoken(3900 + 30), "1 hour 5 minutes")
         XCTAssertEqual(TimerItem.spoken(300), "5 minutes")
+    }
+
+    func testTimeVoiceSaysTheClockWithoutZeroMinutes() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        func at(_ h: Int, _ m: Int) -> Date {
+            calendar.date(from: DateComponents(year: 2026, month: 1, day: 1, hour: h, minute: m, second: 40))!
+        }
+        XCTAssertEqual(TimerItem.spokenTime(at(15, 27), calendar: calendar), "3:27 PM")
+        XCTAssertEqual(TimerItem.spokenTime(at(15, 0), calendar: calendar), "3 PM")
+        XCTAssertEqual(TimerItem.spokenTime(at(9, 5), calendar: calendar), "9:05 AM")
+        XCTAssertEqual(TimerItem.spokenTime(at(0, 0), calendar: calendar), "12 AM")
+        XCTAssertEqual(TimerItem.spokenTime(at(12, 30), calendar: calendar), "12:30 PM")
+        var timer = TimerItem(duration: 600)
+        timer.chimeEvery = 60
+        timer.voice = .time
+        XCTAssertEqual(timer.spoken(atChime: 1, at: at(15, 0), calendar: calendar), "3 PM")
     }
 }

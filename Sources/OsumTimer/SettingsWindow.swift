@@ -115,7 +115,7 @@ struct SettingsView: View {
                     ForEach(TimerItem.Voice.allCases) { Text($0.label).tag($0) }
                 } label: {
                     Text("Voice")
-                    Text("After each chime: “1 of 4”, or “5 minutes remaining”.")
+                    Text("After each chime: “1 of 4”, “5 minutes remaining” or “3:25 PM”.")
                 }
                 .pickerStyle(.segmented)
                 .fixedSize()

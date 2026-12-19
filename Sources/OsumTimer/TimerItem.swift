@@ -116,7 +116,7 @@ struct TimerItem: Identifiable, Codable, Equatable {
     /// Off; "1 of 4"; or the clock read aloud, "5 minutes remaining" counting
     /// down and "5 minutes done" counting up.
     enum Voice: String, Codable, CaseIterable, Identifiable {
-        case off, count, duration
+        case off, count, duration, time
 
         var id: String { rawValue }
         var label: String {
@@ -124,6 +124,7 @@ struct TimerItem: Identifiable, Codable, Equatable {
             case .off: "Off"
             case .count: "Count"
             case .duration: "Duration"
+            case .time: "Time"
             }
         }
     }
@@ -254,14 +255,28 @@ struct TimerItem: Identifiable, Codable, Equatable {
     /// Over, one way or the other: the buzzer went, or it was stopped.
     func isOver(at now: Date = Date()) -> Bool { stopped || hasFired(at: now) }
 
-    /// How many chimes the run has earned by now — 0 until the first. nil when nothing should chime: no chime set, or not counting.
+    /// How many chimes the run has earned by now — 0 until the first. nil
+    /// when nothing should chime: no chime set, or not counting. The buzzer
+    /// is never a chime: once over, nothing is due.
+    ///
+    /// Chimes land on round numbers of what the clock shows. Counting down,
+    /// that is time left: 31:00 chiming every 3 min goes at 30:00, 27:00… —
+    /// not 28:00, 25:00, as counting from the start would. Counting up, it is
+    /// time done: 3:00, 6:00…
     func chimesDue(at now: Date = Date()) -> Int? {
         guard let every = chimeEvery, every > 0, !isPaused, !isOver(at: now) else { return nil }
-        return Int((elapsed(at: now) / every).rounded(.down))
+        switch direction {
+        case .down:
+            let left = remaining(at: now).rounded(.up)
+            return chimeTotal - Int((left / every).rounded(.up))
+        case .up:
+            return Int((elapsed(at: now) / every).rounded(.down))
+        }
     }
 
     /// What the voice says at the `count`th chime, or nil for nothing.
-    func spoken(atChime count: Int) -> String? {
+    /// `now` is the time of day the time voice reads out.
+    func spoken(atChime count: Int, at now: Date = Date(), calendar: Calendar = .current) -> String? {
         guard let every = chimeEvery, every > 0, count > 0 else { return nil }
         switch voice {
         case .off:
@@ -270,12 +285,23 @@ struct TimerItem: Identifiable, Codable, Equatable {
             let total = chimeTotal
             return total > 0 ? "\(count) of \(total)" : nil
         case .duration:
-            let done = Double(count) * every
             switch direction {
-            case .down: return "\(Self.spoken(max(0, duration.rounded(.up) - done))) remaining"
-            case .up: return "\(Self.spoken(done)) done"
+            case .down: return "\(Self.spoken(Double(max(0, chimeTotal - count)) * every)) remaining"
+            case .up: return "\(Self.spoken(Double(count) * every)) done"
             }
+        case .time:
+            return Self.spokenTime(now, calendar: calendar)
         }
+    }
+
+    /// The time of day as said aloud: "3:27 PM", and on the hour just
+    /// "3 PM" — ":00" is noise. Seconds never.
+    static func spokenTime(_ date: Date, calendar: Calendar = .current) -> String {
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        let hour = parts.hour ?? 0, minute = parts.minute ?? 0
+        let twelve = hour % 12 == 0 ? 12 : hour % 12
+        let suffix = hour < 12 ? "AM" : "PM"
+        return minute == 0 ? "\(twelve) \(suffix)" : String(format: "%d:%02d %@", twelve, minute, suffix)
     }
 
     /// "2 minutes 30 seconds"; past an hour, "1 hour 5 minutes" — seconds

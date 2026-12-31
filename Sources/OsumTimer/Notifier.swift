@@ -16,8 +16,11 @@ final class Notifier {
     private var stopWork: DispatchWorkItem?
 
     /// `UNUserNotificationCenter.current()` traps in a bundle-less process
-    /// (`swift run`), so notifications are only wired up when we have a bundle id.
-    private var canNotify: Bool { Bundle.main.bundleIdentifier != nil }
+    /// (`swift run`, or the test runner, which has an id but no app), so
+    /// notifications are only wired up inside a real .app.
+    private var canNotify: Bool {
+        Bundle.main.bundleIdentifier != nil && Bundle.main.bundleURL.pathExtension == "app"
+    }
 
     func requestAuthorization() {
         guard canNotify else { return }

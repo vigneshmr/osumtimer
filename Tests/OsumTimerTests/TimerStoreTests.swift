@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 @testable import OsumTimer
 
@@ -565,5 +566,28 @@ final class TimerStoreTests: XCTestCase {
         timer.chimeEvery = 60
         timer.voice = .time
         XCTAssertEqual(timer.spoken(atChime: 1, at: at(15, 0), calendar: calendar), "3 PM")
+    }
+
+    /// Due while the Mac is asleep: held, then rung once on waking.
+    func testAlarmDueDuringSleepRingsOnWake() async throws {
+        let center = NSWorkspace.shared.notificationCenter
+        let slot = Slot(timer: TimerItem(duration: 2))
+        let loaded = store(Snapshot(slots: [slot]))
+
+        center.post(name: NSWorkspace.willSleepNotification, object: nil)
+        try await Task.sleep(for: .seconds(2.3))
+        XCTAssertTrue(loaded.slots[0].timer!.hasFired())
+        XCTAssertTrue(loaded.ringing.isEmpty)
+
+        center.post(name: NSWorkspace.didWakeNotification, object: nil)
+        try await Task.sleep(for: .seconds(1.4))
+        XCTAssertEqual(loaded.ringing, [slot.id])
+        loaded.silenceAlarm()
+
+        // Already rung: another sleep must not bring it back.
+        center.post(name: NSWorkspace.willSleepNotification, object: nil)
+        center.post(name: NSWorkspace.didWakeNotification, object: nil)
+        try await Task.sleep(for: .seconds(1.4))
+        XCTAssertTrue(loaded.ringing.isEmpty)
     }
 }

@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Observation
 
 /// Single source of truth. One slot in, one menu bar item out — always.
@@ -19,6 +19,11 @@ final class TimerStore {
 
     private var displayTimer: Foundation.Timer?
     private var fireTimers: [UUID: DispatchSourceTimer] = [:]
+    /// Between going to sleep and properly waking. The Mac stirs now and then
+    /// in between, screen dark and speakers off; an alarm played then is lost.
+    private var asleep = false
+    /// Held while anything is counting, so App Nap cannot put off its alarm.
+    private var activity: NSObjectProtocol?
     /// Ends each slot's pulse. Timed here rather than read back from the
     /// notifier: both are started from the same preference in the same breath,
     /// so they run out together, and neither type has to know about the other.
@@ -69,6 +74,7 @@ final class TimerStore {
         if slots.isEmpty { slots = [Slot()] }
 
         startDisplayTick()
+        observeSleep()
         for slot in slots { scheduleFire(slot) }
     }
 
@@ -337,25 +343,60 @@ final class TimerStore {
         }
     }
 
-    private func scheduleFire(_ slot: Slot) {
+    private func observeSleep() {
+        let center = NSWorkspace.shared.notificationCenter
+        center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.asleep = true }
+        }
+        center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.wake() }
+        }
+    }
+
+    /// Rings what came due during sleep, a moment in so the speakers are back.
+    /// A slot still in `fireTimers` has not rung; one that has never rings twice.
+    private func wake() {
+        asleep = false
+        for slot in slots where fireTimers[slot.id] != nil {
+            scheduleFire(slot, noSoonerThan: 1)
+        }
+    }
+
+    private func scheduleFire(_ slot: Slot, noSoonerThan delay: TimeInterval = 0) {
         cancelFire(slot.id)
         guard let endsAt = slot.timer?.endsAt else { return }
 
         let source = DispatchSource.makeTimerSource(queue: .main)
-        source.schedule(deadline: .now() + max(0, endsAt.timeIntervalSinceNow), leeway: .milliseconds(50))
+        // Wall time: the plain clock stands still while the Mac sleeps, which
+        // made an alarm late by however long it slept.
+        source.schedule(wallDeadline: .now() + max(delay, endsAt.timeIntervalSinceNow), leeway: .milliseconds(50))
         source.setEventHandler { [weak self] in
             Task { @MainActor in self?.fire(slot.id) }
         }
         source.resume()
         fireTimers[slot.id] = source
+        updateActivity()
     }
 
     private func cancelFire(_ id: UUID) {
         fireTimers.removeValue(forKey: id)?.cancel()
+        updateActivity()
+    }
+
+    private func updateActivity() {
+        if fireTimers.isEmpty {
+            if let activity { ProcessInfo.processInfo.endActivity(activity) }
+            activity = nil
+        } else if activity == nil {
+            activity = ProcessInfo.processInfo.beginActivity(
+                options: .userInitiatedAllowingIdleSystemSleep, reason: "Timer running"
+            )
+        }
     }
 
     private func fire(_ id: UUID) {
-        guard let timer = slot(id)?.timer else { return }
+        // Left in `fireTimers`, so `wake` rings it.
+        guard !asleep, let timer = slot(id)?.timer else { return }
         cancelFire(id)
         let playing = notifier.fire(
             tag: timer.tag,

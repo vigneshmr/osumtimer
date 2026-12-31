@@ -526,16 +526,17 @@ private struct RunningPanel: View {
                             size: 28) {
                     store.toggleDirection(slotID)
                 }
-                // How the timer reads — % and Σ — intervals and the chime.
-                // Set once and left, so they sit a click away rather than
-                // beside the controls used every time.
-                GlyphButton(symbol: "ellipsis", help: "More", size: 28) {
-                    showOptions()
-                }
                 // Clear keeps the item and its place in the bar. Removing it
                 // outright is the footer's trash, in every panel state.
                 GlyphButton(symbol: "xmark", help: "Clear — keeps this menu bar item", size: 28) {
                     store.clear(slotID)
+                }
+                // How the timer reads — % and Σ — intervals and the chime.
+                // Set once and left, so they sit a click away rather than
+                // beside the controls used every time. Last in the row,
+                // where an overflow menu is looked for.
+                GlyphButton(symbol: "ellipsis", help: "More", size: 28, opensMenu: true) {
+                    showOptions()
                 }
             }
             .frame(maxWidth: .infinity)

@@ -116,6 +116,9 @@ struct GlyphButton: View {
     /// The button Return presses. Ringed so the key's effect is visible before
     /// it is pressed, the way a default button reads in a dialog.
     var isDefault = false
+    /// Opens a menu rather than doing something: tinted with the accent, so
+    /// it reads as a way in, not one more action in the row.
+    var opensMenu = false
     var action: () -> Void
 
     @State private var mouseOver = false
@@ -131,7 +134,7 @@ struct GlyphButton: View {
     private var foreground: Color {
         if !isEnabled { return Design.textFaint }
         if on { return .white }
-        if prominent { return Design.accent }
+        if prominent || opensMenu { return Design.accent }
         return hovering ? Design.textPrimary : Design.textSecondary
     }
 
@@ -139,6 +142,7 @@ struct GlyphButton: View {
         if on { return Design.accent.opacity(isEnabled ? (hovering ? 0.85 : 1) : 0.35) }
         // Disabled sheds its fill so it reads as absent, not merely quiet.
         if !isEnabled { return .clear }
+        if opensMenu { return Design.accent.opacity(hovering ? 0.18 : 0.10) }
         return hovering ? Design.hairline : Design.surfaceRaised
     }
 

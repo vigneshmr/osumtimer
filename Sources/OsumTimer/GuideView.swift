@@ -96,7 +96,8 @@ private struct GuideStep {
     var pointing: String? = nil
 
     private static func glyph(_ name: String) -> Text {
-        Text(Image(systemName: name)).foregroundStyle(Design.textPrimary)
+        // The menu button is accent-tinted on the panel; so it is here.
+        Text(Image(systemName: name)).foregroundStyle(name == "ellipsis" ? Design.accent : Design.textPrimary)
     }
 
     /// A timer 8:56 into 25 minutes — far enough along that the ring, the
@@ -155,8 +156,9 @@ private struct GuideStep {
         ),
         GuideStep(
             title: "Show percentage",
-            how: Text("\(glyph("ellipsis")) → Progress bar reads the timer as how far along it is, with a bar, in the panel and the menu bar. The clock moves to the line below."),
-            slot: running { $0.display = .percent }
+            how: Text("\(glyph("ellipsis")), tinted at the end of the row, opens a menu of settings for the timer. Its Progress bar reads the timer as how far along it is, with a bar, in the panel and the menu bar. The clock moves to the line below."),
+            slot: running { $0.display = .percent },
+            pointing: "ellipsis"
         ),
         GuideStep(
             title: "Show total",

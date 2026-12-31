@@ -590,4 +590,28 @@ final class TimerStoreTests: XCTestCase {
         try await Task.sleep(for: .seconds(1.4))
         XCTAssertTrue(loaded.ringing.isEmpty)
     }
+
+    func testVolumeIsOffByDefaultAndPersists() {
+        let suite = "test-\(UUID().uuidString)"
+        scratchSuites.append(suite)
+        let defaults = UserDefaults(suiteName: suite)!
+        let first = Preferences(defaults: defaults)
+        XCTAssertNil(first.volumeLevel)
+        first.volume = 0.3
+        XCTAssertNil(first.volumeLevel)
+        first.customVolume = true
+
+        XCTAssertEqual(Preferences(defaults: defaults).volumeLevel, 0.3)
+    }
+
+    /// Scaled down to the level asked for, never up past the Mac's own.
+    func testVolumeGainIsCappedAtTheMac() {
+        XCTAssertEqual(Volume.gain(for: nil), 1)
+        XCTAssertEqual(Volume.gain(decibels: -30, current: -10), 0.1, accuracy: 0.0001)
+        XCTAssertEqual(Volume.gain(decibels: -10, current: -30), 1)
+        XCTAssertEqual(Volume.gain(level: 0.5, current: 1), 0.25)
+        XCTAssertEqual(Volume.gain(level: 0.5, current: 0.2), 1)
+        XCTAssertEqual(Volume.gain(level: 0.5, current: 0), 1)
+        XCTAssertEqual(Volume.gain(for: 1), 1)
+    }
 }

@@ -336,7 +336,7 @@ final class TimerStore {
                 continue
             }
             if let mark = chimeMarks[slot.id], count == mark + 1, !sounded {
-                notifier.cue(preferences.cueSound, then: timer.spoken(atChime: count, at: tick))
+                notifier.cue(preferences.cueSound, volume: preferences.volumeLevel, then: timer.spoken(atChime: count, at: tick))
                 sounded = true
             }
             chimeMarks[slot.id] = count
@@ -402,6 +402,7 @@ final class TimerStore {
             tag: timer.tag,
             duration: timer.duration,
             sound: preferences.alarmSound,
+            volume: preferences.volumeLevel,
             ringFor: preferences.alarmRing.seconds
         )
         // The menu bar goes dark for as long as the sound plays — a tone played

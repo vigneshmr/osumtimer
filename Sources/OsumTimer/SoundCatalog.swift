@@ -108,6 +108,7 @@ final class SoundPreview {
         guard let sound = NSSound(named: name) else { return }
         self.sound = sound
         playing = name
+        sound.volume = Volume.gain(for: Preferences.shared.volumeLevel)
         sound.play()
 
         // NSSound reports when it finishes only through a delegate, which means

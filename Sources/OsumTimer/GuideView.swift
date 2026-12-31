@@ -180,6 +180,12 @@ private struct GuideStep {
             }
         ),
         GuideStep(
+            title: "Volume",
+            how: Text("\(glyph("ellipsis")) → Volume sets how loud every timer is: bell, chimes and voice. It stays put when the Mac’s volume changes, but is never louder than the Mac. Settings → Alarm has it as a slider."),
+            slot: running { _ in },
+            pointing: "ellipsis"
+        ),
+        GuideStep(
             title: "Stop and copy",
             how: Text("\(glyph("stop.fill")) ends the run and lists the intervals. Copy as Markdown puts them on the clipboard as a table."),
             slot: running {

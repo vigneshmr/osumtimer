@@ -28,12 +28,12 @@ final class Notifier {
     }
 
     /// `named` is the alarm tone and `ringFor` how long it keeps sounding; the
-    /// caller reads both from preferences, keeping this type unaware of settings.
+    /// `volume` its level, nil for the Mac's own; the caller reads all from preferences, keeping this type unaware of settings.
     /// Returns how long the sound will actually play — the tone's own length
     /// when it plays once — so the menu bar can flash for exactly that long.
     @discardableResult
-    func fire(tag: String?, duration: TimeInterval, sound named: String, ringFor seconds: TimeInterval) -> TimeInterval {
-        let playing = playSound(named, ringFor: seconds)
+    func fire(tag: String?, duration: TimeInterval, sound named: String, volume: Double? = nil, ringFor seconds: TimeInterval) -> TimeInterval {
+        let playing = playSound(named, volume: volume, ringFor: seconds)
         postNotification(tag: tag, duration: duration)
         return playing
     }
@@ -41,31 +41,21 @@ final class Notifier {
     /// The chime. Its own sound, so it never cuts an alarm short.
     private var cueSound: NSSound?
 
-    /// Speaks the voice count. Kept alive here: a synthesizer that goes out
-    /// of scope stops mid-word.
-    private let voice = AVSpeechSynthesizer()
-    private var speakWork: DispatchWorkItem?
+    private let speaker = Speaker()
 
     /// Plays a chime once, then speaks `words` once the tone has had its say,
     /// so the two never talk over each other.
-    func cue(_ named: String, then words: String? = nil) {
-        speakWork?.cancel()
-        speakWork = nil
+    func cue(_ named: String, volume: Double? = nil, then words: String? = nil) {
+        speaker.stop()
         let sound = NSSound(named: named) ?? NSSound(named: SoundCatalog.fallbackCue)
             ?? NSSound(named: SoundCatalog.fallback)
         cueSound?.stop()
         cueSound = sound
+        // Always set: named sounds are shared, and keep the last volume given.
+        sound?.volume = Volume.gain(for: volume)
         sound?.play()
         guard let words else { return }
-        let work = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            self.voice.stopSpeaking(at: .immediate)
-            let utterance = AVSpeechUtterance(string: words)
-            utterance.voice = Self.bestVoice()
-            self.voice.speak(utterance)
-        }
-        speakWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + min(sound?.duration ?? 0, 2) + 0.1, execute: work)
+        speaker.say(words, voice: Self.bestVoice(), volume: volume, after: min(sound?.duration ?? 0, 2) + 0.1)
     }
 
     /// The most natural voice installed for the system language. The system
@@ -93,7 +83,7 @@ final class Notifier {
         sound = nil
     }
 
-    private func playSound(_ named: String, ringFor seconds: TimeInterval) -> TimeInterval {
+    private func playSound(_ named: String, volume: Double?, ringFor seconds: TimeInterval) -> TimeInterval {
         // Resolved per alarm, not once at init: the preference can change, and a
         // sound the user has since deleted must still leave us with a beep.
         guard let sound = NSSound(named: named) ?? NSSound(named: SoundCatalog.fallback) else {
@@ -106,6 +96,7 @@ final class Notifier {
         // an alarm. Looping one turns it into something that keeps going until
         // it has your attention — no bundled audio needed.
         sound.loops = seconds > 0
+        sound.volume = Volume.gain(for: volume)
         self.sound = sound
         sound.play()
 

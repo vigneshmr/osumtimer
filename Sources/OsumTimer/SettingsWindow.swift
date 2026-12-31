@@ -191,6 +191,32 @@ struct SettingsView: View {
                     Text("Chime")
                     Text("Plays mid-run when a timer's ⋯ → Chime is set.")
                 }
+                // One row, slider and switch: the window is as tall as it can be.
+                LabeledContent {
+                    HStack(spacing: 8) {
+                        if preferences.customVolume {
+                            // Heard on letting go, not all along the drag.
+                            Slider(value: $preferences.volume, in: Preferences.volumeRange) {
+                                Text("Volume")
+                            } onEditingChanged: { editing in
+                                if !editing { preview.play(preferences.alarmSound) }
+                            }
+                            .labelsHidden()
+                            .controlSize(.small)
+                            .frame(width: 110)
+                            Text("\(Int((preferences.volume * 100).rounded()))%")
+                                .monospacedDigit()
+                                .frame(width: 38, alignment: .trailing)
+                        }
+                        Toggle("Custom volume", isOn: $preferences.customVolume)
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .controlSize(.mini)
+                    }
+                } label: {
+                    Text("Custom volume")
+                    Text("For all timers. Never louder than your Mac.")
+                }
                 Picker(selection: $preferences.alarmRing) {
                     ForEach(AlarmRing.allCases) { ring in
                         Text(ring.label).tag(ring)

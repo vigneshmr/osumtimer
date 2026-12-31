@@ -594,7 +594,35 @@ private struct RunningPanel: View {
         every.addItem(voice)
         chime.submenu = every
         menu.addItem(chime)
+        menu.addItem(.separator())
+        menu.addItem(volumeItem())
         menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+    }
+
+    /// The one volume every timer plays at, the same as in Settings — hence
+    /// "all timers", in a menu where everything else is about this one.
+    private func volumeItem() -> NSMenuItem {
+        let preferences = Preferences.shared
+        let item = NSMenuItem(title: "Volume (all timers)", action: nil, keyEquivalent: "")
+        item.image = NSImage(systemSymbolName: "speaker.wave.3", accessibilityDescription: nil)
+        let levels = NSMenu()
+        levels.autoenablesItems = false
+        levels.addItem(ActionMenuItem("Same as Mac", symbol: nil, on: !preferences.customVolume) {
+            preferences.customVolume = false
+        })
+        levels.addItem(.separator())
+        // The slider's own value joins the round ones, so what is set is
+        // always there to see, ticked.
+        let current = Int((preferences.volume * 100).rounded())
+        for percent in Set([10, 25, 50, 75, 100, current]).sorted() {
+            levels.addItem(ActionMenuItem("\(percent)%", symbol: nil, on: preferences.customVolume && percent == current) {
+                preferences.volume = Double(percent) / 100
+                preferences.customVolume = true
+                SoundPreview.shared.play(preferences.alarmSound)
+            })
+        }
+        item.submenu = levels
+        return item
     }
 
     @ViewBuilder

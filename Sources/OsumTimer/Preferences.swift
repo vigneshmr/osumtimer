@@ -72,6 +72,8 @@ final class Preferences {
         static let showProgressBar = "showProgressBar"
         static let showTotal = "showTotal"
         static let cueSound = "intervalCueSound"
+        static let customVolume = "customVolume"
+        static let volume = "volume"
         static let voice = "voice"
         static let voiceCount = "voiceCount"
     }
@@ -111,6 +113,23 @@ final class Preferences {
     var alarmRing: AlarmRing {
         didSet { defaults.set(alarmRing.rawValue, forKey: Key.alarmRing) }
     }
+
+    /// Whether timers play at `volume` rather than the Mac's own. Off by default.
+    var customVolume: Bool {
+        didSet { defaults.set(customVolume, forKey: Key.customVolume) }
+    }
+
+    /// How loud every timer sound is, 0…1 on the Mac's own volume scale. Kept
+    /// while `customVolume` is off, so switching it back on finds it again.
+    var volume: Double {
+        didSet { defaults.set(volume, forKey: Key.volume) }
+    }
+
+    /// The level sounds should play at; nil follows the Mac.
+    var volumeLevel: Double? { customVolume ? volume : nil }
+
+    /// The slider's range. Never silent: a timer you cannot hear is a bug.
+    static let volumeRange = 0.05...1.0
 
     /// Which way a new timer's clock runs. Each timer keeps its own after
     /// that, so changing this leaves the ones already going as they are.
@@ -162,6 +181,9 @@ final class Preferences {
         // which is a real choice here ("Once") and not what a first run wants.
         self.alarmRing = (defaults.object(forKey: Key.alarmRing) as? Int)
             .flatMap(AlarmRing.init(rawValue:)) ?? .tenSeconds
+        self.customVolume = defaults.bool(forKey: Key.customVolume)
+        let level = defaults.object(forKey: Key.volume) as? Double ?? 0.5
+        self.volume = min(max(level, Self.volumeRange.lowerBound), Self.volumeRange.upperBound)
         self.direction = defaults.string(forKey: Key.direction)
             .flatMap(TimerItem.Direction.init(rawValue:)) ?? .down
         self.showProgressBar = defaults.bool(forKey: Key.showProgressBar)
